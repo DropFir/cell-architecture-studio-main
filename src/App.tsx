@@ -25,22 +25,53 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CellScene } from "./components/CellScene";
-import { cells, getCellById, type CellItem, type ViewMode } from "./data/cells";
+import { useI18n } from "./i18n/context";
+import { buildTutorPrompts, resolveCell, type ResolvedCell } from "./i18n/resolve";
+import {
+  cells,
+  getCellById,
+  getCellsByCategory,
+  type CellItem,
+  type ViewMode,
+} from "./data/cells";
 
 type ModeOption = {
   id: ViewMode;
-  label: string;
+  labelKey: "mesh" | "focus";
   Icon: LucideIcon;
 };
 
 const modeOptions: ModeOption[] = [
-  { id: "mesh", label: "Mesh", Icon: Box },
-  { id: "focus", label: "Focus", Icon: CircleDot },
+  { id: "mesh", labelKey: "mesh", Icon: Box },
+  { id: "focus", labelKey: "focus", Icon: CircleDot },
 ];
 
 const initialCell = getCellById("animal");
 
+function LanguageToggle() {
+  const { locale, setLocale, t } = useI18n();
+  return (
+    <div className="lang-toggle" aria-label={t("language")}>
+      <button
+        type="button"
+        className={locale === "zh" ? "is-active" : ""}
+        onClick={() => setLocale("zh")}
+      >
+        中文
+      </button>
+      <button
+        type="button"
+        className={locale === "en" ? "is-active" : ""}
+        onClick={() => setLocale("en")}
+      >
+        EN
+      </button>
+    </div>
+  );
+}
+
 function Header({ cell }: { cell: CellItem }) {
+  const { t } = useI18n();
   return (
     <header className="topbar">
       <div className="brand-block">
@@ -48,28 +79,29 @@ function Header({ cell }: { cell: CellItem }) {
           <Sparkles size={26} />
         </div>
         <div>
-          <h1>Cell Architecture Studio</h1>
-          <p>Explore life at the microscopic level</p>
+          <h1>{t("brandTitle")}</h1>
+          <p>{t("brandSubtitle")}</p>
         </div>
       </div>
 
       <nav className="top-nav" aria-label="Primary">
         <a href="#gallery">
           <Grid3X3 size={24} />
-          <span>Gallery</span>
+          <span>{t("navGallery")}</span>
         </a>
         <a href="#library">
           <Library size={24} />
-          <span>Library</span>
+          <span>{t("navLibrary")}</span>
         </a>
         <a href="#notebooks">
           <BookOpen size={24} />
-          <span>Notebooks</span>
+          <span>{t("navNotebooks")}</span>
         </a>
         <a href="#settings">
           <Settings size={24} />
-          <span>Settings</span>
+          <span>{t("navSettings")}</span>
         </a>
+        <LanguageToggle />
         <button className="avatar-button" type="button" aria-label="User menu">
           <span className="avatar-core" style={{ background: cell.accentSoft }}>
             <span style={{ background: cell.accent }} />
@@ -80,15 +112,6 @@ function Header({ cell }: { cell: CellItem }) {
     </header>
   );
 }
-
-type SidebarProps = {
-  selectedCell: CellItem;
-  activeOrganelle: string;
-  favorites: Set<string>;
-  onSelectCell: (id: string) => void;
-  onSelectOrganelle: (id: string) => void;
-  onToggleFavorite: (id: string) => void;
-};
 
 function MiniCell({ cell }: { cell: CellItem }) {
   if (cell.renderImage?.url) {
@@ -116,55 +139,80 @@ function MiniCell({ cell }: { cell: CellItem }) {
   );
 }
 
+type SidebarProps = {
+  selectedCell: ResolvedCell;
+  selectedRaw: CellItem;
+  activeOrganelle: string;
+  favorites: Set<string>;
+  onSelectCell: (id: string) => void;
+  onSelectOrganelle: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+};
+
 function Sidebar({
   selectedCell,
+  selectedRaw,
   activeOrganelle,
   favorites,
   onSelectCell,
   onSelectOrganelle,
   onToggleFavorite,
 }: SidebarProps) {
+  const { t, categoryLabel, locale } = useI18n();
+  const grouped = useMemo(() => getCellsByCategory(), []);
+
   return (
-    <aside className="left-rail">
+    <aside className="left-rail" id="gallery">
       <section className="panel cell-type-panel">
         <div className="panel-heading">
           <span>
             <Leaf size={18} />
-            Cell Types
+            {t("cellTypes")}
           </span>
           <ChevronDown size={18} />
         </div>
 
         <div className="cell-list">
-          {cells.map((cell) => {
-            const selected = selectedCell.id === cell.id;
-            return (
-              <button
-                className={`cell-row ${selected ? "is-active" : ""}`}
-                type="button"
-                key={cell.id}
-                onClick={() => onSelectCell(cell.id)}
-              >
-                <MiniCell cell={cell} />
-                <span className="cell-row-copy">
-                  <strong>{cell.name}</strong>
-                  <span>{cell.type}</span>
-                </span>
-                <span
-                  className={`favorite-dot ${favorites.has(cell.id) ? "is-on" : ""}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onToggleFavorite(cell.id);
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Favorite ${cell.name}`}
-                >
-                  <Star size={18} fill="currentColor" />
-                </span>
-              </button>
-            );
-          })}
+          {grouped.map(({ category, cells: categoryCells }) => (
+            <div className="cell-category-group" key={category}>
+              <div className="cell-category-heading">{categoryLabel(category)}</div>
+              {categoryCells.map((cell) => {
+                const selected = selectedRaw.id === cell.id;
+                const resolved = resolveCell(cell, locale);
+                return (
+                  <button
+                    className={`cell-row ${selected ? "is-active" : ""} ${cell.status === "placeholder" ? "is-placeholder" : ""}`}
+                    type="button"
+                    key={cell.id}
+                    onClick={() => onSelectCell(cell.id)}
+                  >
+                    <MiniCell cell={cell} />
+                    <span className="cell-row-copy">
+                      <strong>
+                        {resolved.name}
+                        {cell.status === "placeholder" && (
+                          <em className="placeholder-badge">{t("placeholderBadge")}</em>
+                        )}
+                      </strong>
+                      <span>{resolved.type}</span>
+                    </span>
+                    <span
+                      className={`favorite-dot ${favorites.has(cell.id) ? "is-on" : ""}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleFavorite(cell.id);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${t("favorite")} ${resolved.name}`}
+                    >
+                      <Star size={18} fill="currentColor" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </section>
 
@@ -172,7 +220,7 @@ function Sidebar({
         <div className="panel-heading">
           <span>
             <Sparkles size={16} />
-            Organelles
+            {t("organelles")}
           </span>
           <ChevronDown size={18} />
         </div>
@@ -196,7 +244,8 @@ function Sidebar({
 }
 
 type StageProps = {
-  cell: CellItem;
+  cell: ResolvedCell;
+  rawCell: CellItem;
   activeOrganelle: string;
   viewMode: ViewMode;
   crossSection: boolean;
@@ -211,6 +260,7 @@ type StageProps = {
 
 function Stage({
   cell,
+  rawCell,
   activeOrganelle,
   viewMode,
   crossSection,
@@ -222,6 +272,8 @@ function Stage({
   onReset,
   onToast,
 }: StageProps) {
+  const { t } = useI18n();
+
   return (
     <main className="stage-column">
       <section className="stage-panel">
@@ -232,22 +284,22 @@ function Stage({
           </div>
 
           <div className="view-card">
-            <span>View Mode</span>
+            <span>{t("viewMode")}</span>
             <div className="mode-switcher">
-              {modeOptions.map(({ id, label, Icon }) => (
+              {modeOptions.map(({ id, labelKey, Icon }) => (
                 <button
                   key={id}
                   type="button"
                   className={viewMode === id ? "is-active" : ""}
                   onClick={() => onModeChange(id)}
-                  title={label}
+                  title={t(labelKey)}
                 >
                   <Icon size={22} />
                 </button>
               ))}
             </div>
             <label className="toggle-line">
-              <span>Cross Section</span>
+              <span>{t("crossSection")}</span>
               <input
                 type="checkbox"
                 checked={crossSection}
@@ -260,7 +312,7 @@ function Stage({
 
         <div className="canvas-wrap">
           <CellScene
-            cell={cell}
+            cell={rawCell}
             activeOrganelle={activeOrganelle}
             viewMode={viewMode}
             crossSection={crossSection}
@@ -276,30 +328,30 @@ function Stage({
             onClick={() => onAutoRotateChange(!autoRotate)}
           >
             <RotateCcw size={20} />
-            Rotate
+            {t("rotate")}
           </button>
           <button type="button" onClick={() => onModeChange("focus")}>
             <CircleDot size={20} />
-            Isolate
+            {t("isolate")}
           </button>
           <button type="button" onClick={() => onModeChange("focus")}>
             <EyeOff size={20} />
-            Hide Others
+            {t("hideOthers")}
           </button>
           <button type="button" onClick={onReset}>
             <RotateCcw size={20} />
-            Reset View
+            {t("resetView")}
           </button>
         </div>
 
         <div className="export-toolbar">
-          <button type="button" onClick={() => onToast("截图功能这里先做占位。")}>
+          <button type="button" onClick={() => onToast(t("screenshotPlaceholder"))}>
             <Camera size={20} />
-            Screenshot
+            {t("screenshot")}
           </button>
-          <button type="button" onClick={() => onToast("GLB 导出需要接入模型导出管线。")}>
+          <button type="button" onClick={() => onToast(t("glbPlaceholder"))}>
             <Box size={20} />
-            GLB Export
+            {t("glbExport")}
           </button>
         </div>
       </section>
@@ -308,7 +360,8 @@ function Stage({
 }
 
 type RightPanelProps = {
-  cell: CellItem;
+  cell: ResolvedCell;
+  rawCell: CellItem;
   activeOrganelle: string;
   favorites: Set<string>;
   mastery: number;
@@ -320,16 +373,9 @@ type RightPanelProps = {
   onTutorPrompt: (prompt: string) => void;
 };
 
-function buildTutorPrompts(cell: CellItem, organelle: CellItem["organelles"][number]) {
-  return [
-    `Explain how ${organelle.name} helps a ${cell.name} stay alive.`,
-    `Quiz me on the visual differences between ${cell.name} and ${getCellById(cell.comparison).name}.`,
-    `Guide me through finding ${organelle.name} inside the 3D model.`,
-  ];
-}
-
 function RightPanel({
   cell,
+  rawCell,
   activeOrganelle,
   favorites,
   mastery,
@@ -340,16 +386,25 @@ function RightPanel({
   onToggleFavorite,
   onTutorPrompt,
 }: RightPanelProps) {
+  const { t, locale } = useI18n();
   const organelle = cell.organelles.find((item) => item.id === activeOrganelle) ?? cell.organelles[0];
-  const tutorPrompts = buildTutorPrompts(cell, organelle);
+  const comparisonCell = resolveCell(getCellById(cell.comparison), locale);
+  const tutorPrompts = buildTutorPrompts(cell, organelle, locale).map((prompt, index) => {
+    if (index === 1) {
+      return locale === "zh"
+        ? `考考我：${cell.name} 与 ${comparisonCell.name} 在结构上有何不同。`
+        : `Quiz me on the visual differences between ${cell.name} and ${comparisonCell.name}.`;
+    }
+    return prompt;
+  });
 
   return (
     <aside className="right-rail">
       <section className="panel details-panel">
         <div className="panel-heading detail-heading">
-          <span>Organelle Details</span>
-          <button type="button" onClick={() => onToggleFavorite(cell.id)} aria-label="Toggle favorite">
-            <Heart size={22} fill={favorites.has(cell.id) ? "currentColor" : "none"} />
+          <span>{t("organelleDetails")}</span>
+          <button type="button" onClick={() => onToggleFavorite(rawCell.id)} aria-label={t("favorite")}>
+            <Heart size={22} fill={favorites.has(rawCell.id) ? "currentColor" : "none"} />
           </button>
         </div>
 
@@ -369,7 +424,7 @@ function RightPanel({
             </div>
           ))}
           <div>
-            <dt>Label</dt>
+            <dt>{t("label")}</dt>
             <dd>
               <span className="mini-toggle is-on" />
               <span className="detail-dot" style={{ background: organelle.color }} />
@@ -380,11 +435,13 @@ function RightPanel({
 
       <section className="panel notes-panel">
         <div className="panel-heading">
-          <span>Biological Notes</span>
+          <span>{t("biologicalNotes")}</span>
         </div>
         <p>{organelle.note}</p>
         <div className="fun-fact">
-          <span>Fun Fact: {organelle.fact}</span>
+          <span>
+            {t("funFact")}: {organelle.fact}
+          </span>
           <Sparkles size={18} />
         </div>
       </section>
@@ -393,39 +450,48 @@ function RightPanel({
         <div className="panel-heading">
           <span>
             <Brain size={17} />
-            AI Tutor
+            {t("aiTutor")}
           </span>
         </div>
 
         <div className="mastery-meter" style={{ "--progress": `${mastery}%` } as CSSProperties}>
           <div>
             <Gauge size={18} />
-            <span>Mastery</span>
+            <span>{t("mastery")}</span>
             <strong>{mastery}%</strong>
           </div>
           <i>
             <b />
           </i>
           <small>
-            {viewedCellCount}/{cells.length} cells explored · {viewedOrganelleCount}/{totalOrganelleCount} organelles inspected
+            {viewedCellCount}/{cells.length} {t("cellsExplored")} · {viewedOrganelleCount}/{totalOrganelleCount}{" "}
+            {t("organellesInspected")}
           </small>
         </div>
 
         <div className="lesson-focus">
           <span>
             <Target size={17} />
-            Current lesson focus
+            {t("lessonFocus")}
           </span>
           <p>
-            Locate <strong>{organelle.name}</strong>, explain its role, then compare it with the matching structure in{" "}
-            {getCellById(cell.comparison).name}.
+            {locale === "zh" ? (
+              <>
+                定位 <strong>{organelle.name}</strong>，说明其功能，并与 {comparisonCell.name} 中的对应结构对比。
+              </>
+            ) : (
+              <>
+                Locate <strong>{organelle.name}</strong>, explain its role, then compare it with the matching structure in{" "}
+                {comparisonCell.name}.
+              </>
+            )}
           </p>
         </div>
 
         <div className="tutor-prompt">
           <span>
             <MessageCircle size={17} />
-            Prompt staged for AI tutor
+            {t("promptStaged")}
           </span>
           <p>{tutorPrompt}</p>
         </div>
@@ -441,7 +507,7 @@ function RightPanel({
 
       <section className="panel occurrence-panel">
         <div className="panel-heading">
-          <span>Where It Occurs</span>
+          <span>{t("whereOccurs")}</span>
         </div>
         <div className={`occurrence-art occurrence-${cell.occurrence.motif}`}>
           <span />
@@ -456,20 +522,22 @@ function RightPanel({
 }
 
 type BottomPanelsProps = {
-  cell: CellItem;
+  cell: ResolvedCell;
+  rawCell: CellItem;
   onCompare: () => void;
   onToast: (message: string) => void;
 };
 
-function BottomPanels({ cell, onCompare, onToast }: BottomPanelsProps) {
-  const comparedCell = getCellById(cell.comparison);
+function BottomPanels({ cell, rawCell, onCompare, onToast }: BottomPanelsProps) {
+  const { t, locale } = useI18n();
+  const comparedCell = resolveCell(getCellById(rawCell.comparison), locale);
 
   return (
     <section className="bottom-grid">
       <div className="panel microscope-panel">
         <div className="panel-heading">
           <span>
-            Microscope View
+            {t("microscopeView")}
             <Info size={16} />
           </span>
         </div>
@@ -480,15 +548,15 @@ function BottomPanels({ cell, onCompare, onToast }: BottomPanelsProps) {
               key={image.label}
               className={`micro-card pattern-${image.pattern}`}
               style={{ "--micro": image.tone } as CSSProperties}
-              onClick={() => onToast(`${image.label} selected.`)}
+              onClick={() => onToast(`${image.label}`)}
             >
               <span />
               <strong>{image.label}</strong>
             </button>
           ))}
-          <button type="button" className="micro-card add-card" onClick={() => onToast("Image upload is a planned step.")}>
+          <button type="button" className="micro-card add-card" onClick={() => onToast(t("addImagePlaceholder"))}>
             <Plus size={28} />
-            <strong>Add Image</strong>
+            <strong>{t("addImage")}</strong>
           </button>
         </div>
       </div>
@@ -496,29 +564,29 @@ function BottomPanels({ cell, onCompare, onToast }: BottomPanelsProps) {
       <div className="panel compare-panel">
         <div className="panel-heading">
           <span>
-            Compare Cells
+            {t("compareCells")}
             <Info size={16} />
           </span>
         </div>
         <div className="compare-row">
           <div>
-            <MiniCell cell={cell} />
+            <MiniCell cell={rawCell} />
             <span>
               <strong>{cell.name}</strong>
-              <em>You are here</em>
+              <em>{t("youAreHere")}</em>
             </span>
           </div>
-          <b>VS</b>
+          <b>{t("vs")}</b>
           <div>
             <span>
               <strong>{comparedCell.name}</strong>
               <em>{comparedCell.type}</em>
             </span>
-            <MiniCell cell={comparedCell} />
+            <MiniCell cell={getCellById(rawCell.comparison)} />
           </div>
         </div>
         <button type="button" className="comparison-button" onClick={onCompare}>
-          Open Comparison View
+          {t("openComparison")}
           <ArrowRight size={20} />
         </button>
       </div>
@@ -527,58 +595,62 @@ function BottomPanels({ cell, onCompare, onToast }: BottomPanelsProps) {
 }
 
 type ComparisonModalProps = {
-  cell: CellItem;
+  cell: ResolvedCell;
+  rawCell: CellItem;
   open: boolean;
   onClose: () => void;
 };
 
-function ComparisonModal({ cell, open, onClose }: ComparisonModalProps) {
-  const comparedCell = getCellById(cell.comparison);
+function ComparisonModal({ cell, rawCell, open, onClose }: ComparisonModalProps) {
+  const { t, locale } = useI18n();
+  const comparedRaw = getCellById(rawCell.comparison);
+  const comparedCell = resolveCell(comparedRaw, locale);
+
   if (!open) {
     return null;
   }
 
-  const currentOrganelle = cell.organelles.find((item) => item.id === cell.defaultOrganelle) ?? cell.organelles[0];
+  const currentOrganelle = cell.organelles.find((item) => item.id === rawCell.defaultOrganelle) ?? cell.organelles[0];
   const comparedOrganelle =
-    comparedCell.organelles.find((item) => item.id === comparedCell.defaultOrganelle) ?? comparedCell.organelles[0];
+    comparedCell.organelles.find((item) => item.id === comparedRaw.defaultOrganelle) ?? comparedCell.organelles[0];
 
   return (
-    <div className="modal-layer" role="dialog" aria-modal="true" aria-label="Cell comparison">
+    <div className="modal-layer" role="dialog" aria-modal="true" aria-label={t("comparisonView")}>
       <div className="comparison-modal">
         <button className="modal-close" type="button" onClick={onClose}>
-          Close
+          {t("close")}
         </button>
         <div className="comparison-modal-head">
-          <h3>Comparison View</h3>
+          <h3>{t("comparisonView")}</h3>
           <p>
-            {cell.name} compared with {comparedCell.name}
+            {cell.name} {t("comparedWith")} {comparedCell.name}
           </p>
         </div>
         <div className="comparison-columns">
-          {[cell, comparedCell].map((item) => {
-            const organelle = item.id === cell.id ? currentOrganelle : comparedOrganelle;
-            return (
-              <section key={item.id}>
-                <MiniCell cell={item} />
-                <h4>{item.name}</h4>
-                <p>{item.type}</p>
-                <dl>
-                  <div>
-                    <dt>Default focus</dt>
-                    <dd>{organelle.name}</dd>
-                  </div>
-                  <div>
-                    <dt>Main note</dt>
-                    <dd>{organelle.subtitle}</dd>
-                  </div>
-                  <div>
-                    <dt>Occurs in</dt>
-                    <dd>{item.occurrence.title}</dd>
-                  </div>
-                </dl>
-              </section>
-            );
-          })}
+          {[
+            { raw: rawCell, resolved: cell, organelle: currentOrganelle },
+            { raw: comparedRaw, resolved: comparedCell, organelle: comparedOrganelle },
+          ].map(({ raw, resolved, organelle }) => (
+            <section key={raw.id}>
+              <MiniCell cell={raw} />
+              <h4>{resolved.name}</h4>
+              <p>{resolved.type}</p>
+              <dl>
+                <div>
+                  <dt>{t("defaultFocus")}</dt>
+                  <dd>{organelle.name}</dd>
+                </div>
+                <div>
+                  <dt>{t("mainNote")}</dt>
+                  <dd>{organelle.subtitle}</dd>
+                </div>
+                <div>
+                  <dt>{t("occursIn")}</dt>
+                  <dd>{resolved.occurrence.title}</dd>
+                </div>
+              </dl>
+            </section>
+          ))}
         </div>
       </div>
     </div>
@@ -593,6 +665,7 @@ function Toast({ message }: { message: string | null }) {
 }
 
 export default function App() {
+  const { locale, t } = useI18n();
   const [selectedCellId, setSelectedCellId] = useState(initialCell.id);
   const [activeOrganelle, setActiveOrganelle] = useState(initialCell.defaultOrganelle);
   const [viewMode, setViewMode] = useState<ViewMode>("mesh");
@@ -605,13 +678,12 @@ export default function App() {
     () => new Set([`${initialCell.id}:${initialCell.defaultOrganelle}`]),
   );
   const [comparisonOpen, setComparisonOpen] = useState(false);
-  const [tutorPrompt, setTutorPrompt] = useState(
-    `Guide me through finding ${initialCell.organelles[0].name} inside the 3D model.`,
-  );
+  const [tutorPrompt, setTutorPrompt] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
-  const selectedCell = useMemo(() => getCellById(selectedCellId), [selectedCellId]);
+  const selectedRaw = useMemo(() => getCellById(selectedCellId), [selectedCellId]);
+  const selectedCell = useMemo(() => resolveCell(selectedRaw, locale), [selectedRaw, locale]);
   const totalOrganelleCount = useMemo(
     () => cells.reduce((total, cell) => total + cell.organelles.length, 0),
     [],
@@ -623,22 +695,31 @@ export default function App() {
   }, [totalOrganelleCount, viewedCells, viewedOrganelleKeys]);
 
   useEffect(() => {
-    setActiveOrganelle(selectedCell.defaultOrganelle);
+    const organelle = selectedCell.organelles.find((item) => item.id === selectedRaw.defaultOrganelle) ?? selectedCell.organelles[0];
+    setTutorPrompt(
+      locale === "zh"
+        ? `引导我在 3D 模型中定位 ${organelle.name}。`
+        : `Guide me through finding ${organelle.name} inside the 3D model.`,
+    );
+  }, [locale, selectedCell, selectedRaw.defaultOrganelle]);
+
+  useEffect(() => {
+    setActiveOrganelle(selectedRaw.defaultOrganelle);
     setComparisonOpen(false);
-  }, [selectedCell]);
+  }, [selectedRaw]);
 
   useEffect(() => {
     setViewedCells((current) => {
       const next = new Set(current);
-      next.add(selectedCell.id);
+      next.add(selectedRaw.id);
       return next;
     });
     setViewedOrganelleKeys((current) => {
       const next = new Set(current);
-      next.add(`${selectedCell.id}:${activeOrganelle}`);
+      next.add(`${selectedRaw.id}:${activeOrganelle}`);
       return next;
     });
-  }, [activeOrganelle, selectedCell.id]);
+  }, [activeOrganelle, selectedRaw.id]);
 
   function showToast(message: string) {
     setToast(message);
@@ -646,6 +727,14 @@ export default function App() {
       window.clearTimeout(toastTimer.current);
     }
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  }
+
+  function handleSelectCell(id: string) {
+    const cell = getCellById(id);
+    if (cell.status === "placeholder") {
+      showToast(t("placeholderToast"));
+    }
+    setSelectedCellId(id);
   }
 
   function toggleFavorite(id: string) {
@@ -661,21 +750,22 @@ export default function App() {
   }
 
   const shellStyle = {
-    "--accent": selectedCell.accent,
-    "--accent-soft": selectedCell.accentSoft,
-    "--cell-color": selectedCell.color,
+    "--accent": selectedRaw.accent,
+    "--accent-soft": selectedRaw.accentSoft,
+    "--cell-color": selectedRaw.color,
   } as CSSProperties;
 
   return (
     <div className="app-shell" style={shellStyle}>
-      <Header cell={selectedCell} />
+      <Header cell={selectedRaw} />
 
       <div className="app-grid">
         <Sidebar
           selectedCell={selectedCell}
+          selectedRaw={selectedRaw}
           activeOrganelle={activeOrganelle}
           favorites={favorites}
-          onSelectCell={setSelectedCellId}
+          onSelectCell={handleSelectCell}
           onSelectOrganelle={setActiveOrganelle}
           onToggleFavorite={toggleFavorite}
         />
@@ -683,6 +773,7 @@ export default function App() {
         <div className="center-stack">
           <Stage
             cell={selectedCell}
+            rawCell={selectedRaw}
             activeOrganelle={activeOrganelle}
             viewMode={viewMode}
             crossSection={crossSection}
@@ -693,12 +784,13 @@ export default function App() {
             onAutoRotateChange={setAutoRotate}
             onReset={() => {
               setResetKey((key) => key + 1);
-              showToast("View reset.");
+              showToast(t("viewReset"));
             }}
             onToast={showToast}
           />
           <BottomPanels
             cell={selectedCell}
+            rawCell={selectedRaw}
             onCompare={() => setComparisonOpen(true)}
             onToast={showToast}
           />
@@ -706,6 +798,7 @@ export default function App() {
 
         <RightPanel
           cell={selectedCell}
+          rawCell={selectedRaw}
           activeOrganelle={activeOrganelle}
           favorites={favorites}
           mastery={mastery}
@@ -716,12 +809,17 @@ export default function App() {
           onToggleFavorite={toggleFavorite}
           onTutorPrompt={(prompt) => {
             setTutorPrompt(prompt);
-            showToast("AI tutor prompt staged.");
+            showToast(t("promptStagedToast"));
           }}
         />
       </div>
 
-      <ComparisonModal cell={selectedCell} open={comparisonOpen} onClose={() => setComparisonOpen(false)} />
+      <ComparisonModal
+        cell={selectedCell}
+        rawCell={selectedRaw}
+        open={comparisonOpen}
+        onClose={() => setComparisonOpen(false)}
+      />
       <Toast message={toast} />
     </div>
   );

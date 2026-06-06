@@ -14,6 +14,8 @@ import {
   type Material,
   type MeshStandardMaterialParameters,
 } from "three";
+import { useI18n } from "../i18n/context";
+import { resolveCell } from "../i18n/resolve";
 import type { CellItem, CellModelAsset, ViewMode } from "../data/cells";
 
 type CellSceneProps = {
@@ -882,6 +884,40 @@ function MuscleModel({ activeOrganelle, viewMode, crossSection }: CommonModelPro
   );
 }
 
+function GenericModel({ activeOrganelle, viewMode, crossSection }: CommonModelProps) {
+  return (
+    <group rotation={[0.04, -0.28, 0]} scale={[1.05, 1.05, 1.05]}>
+      <mesh scale={[1.55, 1.2, 0.7]} castShadow receiveShadow>
+        <sphereGeometry args={[1, 48, 48]} />
+        <CellMaterial
+          id="membrane"
+          activeOrganelle={activeOrganelle}
+          viewMode={viewMode}
+          color="#b8c4e8"
+          opacity={crossSection ? 0.26 : 0.45}
+        />
+      </mesh>
+      <Nucleus
+        position={[0.12, 0.1, 0.28]}
+        scale={[0.5, 0.5, 0.38]}
+        activeOrganelle={activeOrganelle}
+        viewMode={viewMode}
+        crossSection={crossSection}
+      />
+      <mesh position={[-0.55, 0.2, 0.2]} scale={[0.22, 0.14, 0.12]}>
+        <sphereGeometry args={[1, 24, 24]} />
+        <CellMaterial
+          id="nucleus"
+          activeOrganelle={activeOrganelle}
+          viewMode={viewMode}
+          color="#8f6fd1"
+          opacity={0.82}
+        />
+      </mesh>
+    </group>
+  );
+}
+
 function CellModel({
   cell,
   activeOrganelle,
@@ -912,6 +948,7 @@ function CellModel({
           {cell.modelKind === "bacteria" && <BacteriaModel {...common} />}
           {cell.modelKind === "animal" && <AnimalModel {...common} />}
           {cell.modelKind === "muscle" && <MuscleModel {...common} />}
+          {cell.modelKind === "generic" && <GenericModel {...common} />}
         </>
       )}
     </group>
@@ -920,13 +957,15 @@ function CellModel({
 
 function ModelLoadingOverlay({ cell }: { cell: CellItem }) {
   const { progress } = useProgress();
+  const { locale, t } = useI18n();
   const displayProgress = Math.max(8, Math.min(100, Math.round(progress)));
+  const resolved = resolveCell(cell, locale);
 
   return (
     <Html center className="model-loader">
       <div>
-        <span>Loading 3D specimen</span>
-        <strong>{cell.name}</strong>
+        <span>{t("loadingSpecimen")}</span>
+        <strong>{resolved.name}</strong>
         <i>
           <b style={{ width: `${displayProgress}%` }} />
         </i>
