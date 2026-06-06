@@ -1,6 +1,8 @@
-# 3D Asset Provenance
+# 3D 资源来源说明
 
-The prototype uses local GLB files for the highest fidelity cell specimens. These files are loaded from `public/models/` and paired with preview images in `public/nih-previews/`.
+> DropFir 部署版 · 资源清单与上游出处（内容沿用原项目记录）
+
+高精度细胞标本使用本地 GLB 文件，从 `public/models/` 加载，预览图在 `public/nih-previews/`。
 
 | Specimen | Local files | Source |
 | --- | --- | --- |

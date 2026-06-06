@@ -1,146 +1,113 @@
 # Cell Architecture Studio
 
+> DropFir 个人部署版 · 细胞结构 3D 交互实验室
+
 ![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=111)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=fff)
 ![Vite](https://img.shields.io/badge/Vite-7.2-646CFF?logo=vite&logoColor=fff)
 ![Three.js](https://img.shields.io/badge/Three.js-0.181-000000?logo=threedotjs&logoColor=fff)
-![3D Assets](https://img.shields.io/badge/GLB-native%20materials-4f8a3f)
-![Verification](https://img.shields.io/badge/verification-playwright%20screenshots-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
-![Status](https://img.shields.io/badge/status-local%20prototype-f59e0b)
-[![Live Demo](https://img.shields.io/badge/live-demo-16a34a)](https://cell-architecture-studio-inky.vercel.app)
 
-An interactive cell architecture gallery built with React, Vite, Three.js, and staged GLB or procedural 3D cell assets. The project recreates a premium educational biology interface with selectable cell types, organelle details, comparison mode, responsive layout, and visual verification coverage.
+基于 [cclank/cell-architecture-studio](https://github.com/cclank/cell-architecture-studio) 的交互式细胞结构画廊。使用 React、Vite、Three.js 展示多种细胞类型的 3D 模型，支持细胞器详情、对比模式与响应式布局。
 
-## Live Demo
+本项目作为 [DropFir](https://github.com/DropFir) 博客体系下的**独立作品**，通过 Vercel 单独部署，与主站 API 无耦合。
 
-[Open the live Vercel deployment](https://cell-architecture-studio-inky.vercel.app)
+## 在线访问
 
-[![Cell Architecture Studio demo](docs/media/cell-architecture-studio-demo.gif)](https://cell-architecture-studio-inky.vercel.app)
+部署完成后在此填写：
 
-[View the MP4 demo file](docs/media/cell-architecture-studio-demo.mp4)
+- **Live Demo**：`https://你的-vercel-域名.vercel.app`（或 `https://cell.你的域名.com`）
+- **博客主站**：[你的博客地址]
 
-## Highlights
+## 功能概览
 
-- Seven specimen views: plant cell, white blood cell, neuron, epithelial cell, bacteria cell, animal cell, and muscle cell.
-- High fidelity Plant Cell and White Blood Cell GLB rendering with native texture preservation.
-- Mesh first experience with 3D canvas rendering as the default view.
-- AI Tutor panel with learning prompts, lesson focus, and mastery tracking.
-- Model loading overlay for large GLB assets on slower networks.
-- Procedural fallback geometry for specimens that do not yet have production GLB assets.
-- Detail panel for organelles, microscope modes, specimen metadata, and comparison workflow.
-- Responsive desktop, compact, and mobile layouts with browser screenshot verification.
+- 七种细胞标本：植物细胞、白细胞、神经元、上皮细胞、细菌、动物细胞、肌肉细胞
+- 支持 GLB 高精度模型与程序化几何体回退
+- Mesh / Focus 两种视图模式
+- 细胞器详情面板、显微镜视图、细胞对比弹窗
+- AI Tutor 学习提示面板（前端占位，未接后端）
+- 桌面 / 紧凑 / 移动端响应式布局
 
-## Preview Modes
+## 技术栈
 
-| Mode | Purpose |
+| 层级 | 技术 |
 | --- | --- |
-| Mesh | Loads available GLB models or procedural Three.js geometry. |
-| Focus | Emphasizes selected organelles and supporting biological details. |
+| 应用 | React 19、TypeScript、Vite |
+| 3D | Three.js、React Three Fiber、Drei |
+| UI | `src/styles.css`、Lucide 图标 |
+| 资源 | GLB 模型、透明 PNG 缩略图 |
+| 验证 | Playwright Core 截图校验（`npm run verify`） |
 
-## Tech Stack
-
-| Layer | Tools |
-| --- | --- |
-| App | React 19, TypeScript, Vite |
-| 3D | Three.js, React Three Fiber, Drei |
-| UI | CSS modules in `src/styles.css`, Lucide icons |
-| Assets | GLB models, transparent PNG thumbnails, NIH previews |
-| Verification | Playwright Core, PNG pixel metrics |
-
-## Project Structure
-
-```text
-.
-|-- docs/
-|   |-- media/
-|   `-- ASSETS.md
-|-- public/
-|   |-- cell-renders/
-|   |-- cell-renders-transparent/
-|   |-- models/
-|   `-- nih-previews/
-|-- scripts/
-|   `-- verify.mjs
-`-- src/
-    |-- App.tsx
-    |-- components/
-    |-- data/
-    `-- styles.css
-```
-
-## Getting Started
-
-Install dependencies:
+## 本地开发
 
 ```bash
 npm install
-```
-
-Run the local development server:
-
-```bash
 npm run dev
 ```
 
-Open the app:
+浏览器打开：<http://127.0.0.1:5173/>
 
-```text
-http://127.0.0.1:5173/
-```
-
-Build for production:
+生产构建：
 
 ```bash
 npm run build
+npm run preview
 ```
 
-Run visual verification:
+视觉回归检查：
 
 ```bash
 npm run verify
 ```
 
-## Asset Notes
+## 项目结构
 
-The highest fidelity specimens are loaded from `public/models/` and configured in `src/data/cells.ts`.
+```text
+.
+├── docs/ASSETS.md      # 3D 资源来源说明
+├── public/             # 静态资源（GLB、缩略图，部署前需补全）
+├── scripts/verify.mjs
+└── src/
+    ├── App.tsx
+    ├── components/CellScene.tsx
+    └── data/cells.ts
+```
 
-| Specimen | Current asset |
+## 资源文件
+
+高精度标本从 `public/models/` 加载，配置见 `src/data/cells.ts`。  
+若 `public/` 为空，页面会使用程序化几何体，视觉效果会打折扣。
+
+| 标本 | 资源路径 |
 | --- | --- |
-| Plant Cell | `public/models/plant-cell-first001.glb` |
-| White Blood Cell | `public/models/white-blood-cell-user.glb` |
-| Animal Cell | `public/models/animal-cell-nih.glb` |
-| Neuron | `public/models/neuron-nih.glb` |
-| Bacteria Wall | `public/models/bacteria-wall-nih.glb` |
+| 植物细胞 | `public/models/plant-cell-first001.glb` |
+| 白细胞 | `public/models/white-blood-cell-user.glb` |
+| 动物细胞 | `public/models/animal-cell-nih.glb` |
+| 神经元 | `public/models/neuron-nih.glb` |
+| 细菌细胞壁 | `public/models/bacteria-wall-nih.glb` |
 
-Transparent PNG references in `public/cell-renders-transparent/` are used for thumbnails and model previews. Detailed provenance is tracked in `docs/ASSETS.md`.
+详细来源见 [docs/ASSETS.md](./docs/ASSETS.md)。
 
-## Verification
+## Vercel 部署
 
-`npm run verify` launches the local app, captures desktop, compact, mobile, and interaction screenshots, then checks canvas pixel metrics to catch blank renders or major layout regressions.
+1. 将本仓库推送到 GitHub（例如 `DropFir/cell-architecture-studio`）
+2. 在 [Vercel](https://vercel.com) 导入项目，Framework 选 **Vite**
+3. Build Command：`npm run build`，Output Directory：`dist`
+4. （可选）绑定子域名 `cell.你的域名.com`
+5. 在博客导航 / 关于页添加项目链接
 
-Current coverage includes:
+## 后续计划
 
-- Desktop, compact, and mobile smoke checks.
-- Plant Cell GLB render check.
-- White Blood Cell GLB render check.
-- Bacteria mesh interaction check.
-- Comparison modal check.
+- [ ] 补全 `public/models` 与缩略图资源
+- [ ] 绑定自定义域名
+- [ ] 截图导出、GLB 导出（源码中已有占位）
+- [ ] 按需增加中文细胞器注释
 
-## Roadmap
+## 许可与致谢
 
-- Add production quality GLB models for the remaining specimens.
-- Add lazy loading and route level code splitting for 3D bundles.
-- Expand educational annotations for each organelle.
-- Add screenshot export and 3D export workflows.
-- Add asset license metadata directly into the UI.
+- 应用代码遵循 [MIT License](./LICENSE)
+- 3D 模型与图片资源来源见 [docs/ASSETS.md](./docs/ASSETS.md)
+- 视觉灵感与原始实现：[cclank/cell-architecture-studio](https://github.com/cclank/cell-architecture-studio)
+- 设计参考：[@DilumSanjaya](https://x.com/DilumSanjaya)
 
-## License
-
-The application code is licensed under the MIT License. Included GLB models and image assets retain their documented provenance in `docs/ASSETS.md`.
-
-## Credits
-
-Special thanks to the original creator [@DilumSanjaya](https://x.com/DilumSanjaya) for the source inspiration and visual direction.
-
-Additional 3D model provenance is documented in `docs/ASSETS.md`.
+**维护者：[DropFir](https://github.com/DropFir)**
